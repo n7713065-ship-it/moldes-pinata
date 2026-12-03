@@ -183,7 +183,11 @@
         <div class="fila"><button onclick="hojasP(-1)">－</button><div class="mid">📄 Hojas<br><b id="pHojas">2 × 2</b></div><button onclick="hojasP(1)">＋</button></div>
         <div class="fila"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Alejar / acercar foto<input type="range" id="pZoom" min="0.3" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
       </div>
-      <p class="hint" id="silHint" style="display:none;text-align:center;margin:12px 0 0">👆 Arrastra la figura para moverla dentro de las hojas. Con dos dedos la haces más grande o más chica.</p>
+      <div id="silHint" style="display:none;text-align:center;margin:12px 0 0">
+        <p class="hint" style="margin:0">👆 Arrastra la figura para moverla dentro de las hojas.</p>
+        <button type="button" id="btnFijo" onclick="fijarAlto()" style="margin-top:8px;padding:9px 16px;border-radius:999px;border:2px solid var(--a);background:var(--a);color:#fff;font-weight:800;font-size:14px">🔒 Altura fija</button>
+        <p class="hint" id="fijoHint" style="margin:6px 0 0">Los cm no cambian al usar los dedos. Toca para desbloquear el zoom con dos dedos.</p>
+      </div>
       <div class="zoom" id="zoomRow">
         <button onclick="paso(-5)">－</button>
         <div style="flex:1"><input type="range" id="altoR" min="20" max="150" value="60" style="padding:0"><div class="zl">Alto: <b id="altoV">60</b> cm</div></div>
@@ -388,7 +392,10 @@ function calc(){
   const tf0=`translate(${-(b.x-m)*s} ${-(b.y-m)*s}) scale(${s})`;
   return {sh,d,b,H,s,sw,m,W,Ht,cols,rows,ox,oy,ox0,oy0,tf,tf0,dsw:0.12/s};
 }
-const SIL={dx:0,dy:0};
+const SIL={dx:0,dy:0,fijo:true};
+function fijarAlto(){SIL.fijo=!SIL.fijo;const b=$('#btnFijo');
+  b.textContent=SIL.fijo?'🔒 Altura fija':'🔓 Zoom con dos dedos';b.style.background=SIL.fijo?'var(--a)':'#fff';b.style.color=SIL.fijo?'#fff':'var(--a)';
+  $('#fijoHint').textContent=SIL.fijo?'Los cm no cambian al usar los dedos. Toca para desbloquear el zoom con dos dedos.':'Con dos dedos cambias el tamaño (los cm). Toca para fijar la altura.';}
 let usos=0; try{usos=+localStorage.getItem('pinata_fotos')||0;}catch(e){}
 const quedan=()=>Math.max(0,FOTOS_GRATIS-usos);
 const isPro=()=>{const sh=SH.find(s=>s.id===st.id);
@@ -715,6 +722,7 @@ $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
     const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
     const dist=pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
     if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,d:dist,dx:SIL.dx,dy:SIL.dy,alto:st.alto};return;}
+    if(pts.length>1&&SIL.fijo)return;
     if(pts.length>1&&ini.d>10){const na=Math.max(20,Math.min(150,Math.round(ini.alto*dist/ini.d)));pend=na;
       const r=na/st.alto,fx=c.ox+c.W/2,fy=c.oy+c.Ht/2;
       g.setAttribute('transform',`translate(${fx} ${fy}) scale(${r}) translate(${-fx} ${-fy}) ${c.tf}`);
