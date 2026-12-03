@@ -183,9 +183,9 @@
       <li>✅ Cualquier tamaño, sin marca de agua</li>
       <li>✅ Pago único, para siempre</li>
     </ul>
-    <p style="font-size:13px;color:#6b5b7b;text-align:left;margin-bottom:6px"><b>1.</b> Paga con tarjeta, transferencia u OXXO.<br><b>2.</b> Mándanos tu comprobante por WhatsApp.<br><b>3.</b> Te enviamos tu código.</p>
+    <p style="font-size:13px;color:#6b5b7b;text-align:left;margin-bottom:6px"><b>1.</b> Paga con tarjeta, transferencia u OXXO.<br><b>2.</b> Mándanos tu comprobante por el chat de la página.<br><b>3.</b> Te enviamos tu código.</p>
     <button class="cta pro" onclick="pagar()">1. Pagar con Mercado Pago</button>
-    <button class="cta wa" onclick="comprobante()">2. Ya pagué, enviar comprobante 💬</button>
+    <button class="cta wa" onclick="comprobante()">2. Ya pagué, enviar comprobante por chat 💬</button>
     <div class="codigo"><input id="cod" placeholder="¿Ya pagaste? Pon tu código" autocapitalize="characters"><button onclick="canjear()">OK</button></div>
     <div class="msg" id="msg"></div>
     <button class="x" onclick="cerrar()">Ahora no</button>
@@ -200,7 +200,7 @@
 <script>
 /* ======= CONFIGURACIÓN ======= */
 const PRECIO='$39 MXN';
-const LINK_PAGO='';            // Pon aquí tu link de Mercado Pago para piñatas
+const LINK_PAGO='https://mpago.la/2GJtjns';
 const WHATSAPP='523340477224';
 const FOTOS_GRATIS=5;          // moldes gratis con imagen propia
 const CODIGO_HASH='b3ad41a0632deea56e41359f2ae5cba309b194fca802417e0390d1bae8b6a9ec';
@@ -508,7 +508,8 @@ function imprimir(){
 function abrirPro(){ $('#modal').classList.add('on'); }
 function cerrar(){$('#modal').classList.remove('on');$('#msg').textContent='';}
 function pagar(){ if(LINK_PAGO) window.open(LINK_PAGO,'_blank'); else $('#msg').textContent='Los pagos estarán disponibles muy pronto 🙌'; }
-function comprobante(){ window.open('https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Hola, ya pagué los Moldes Pro de piñata. Aquí está mi comprobante:'),'_blank'); }
+function cerrarTodo(){ cerrar(); }
+function comprobante(){ cerrarTodo(); abrirChat(); }
 async function canjear(){
   const v=$('#cod').value.trim().toUpperCase(); if(!v) return;
   const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
@@ -518,6 +519,16 @@ async function canjear(){
 }
 
 drawShapes(); update();
+</script>
+<!--Chat en vivo (tawk.to)-->
+<script>
+var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
+(function(){
+var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+s1.async=true;s1.src='https://embed.tawk.to/6b118f69522cca3cfb8190e4/default';
+s1.charset='UTF-8';s1.setAttribute('crossorigin','*');s0.parentNode.insertBefore(s1,s0);
+})();
+function abrirChat(){ if(window.Tawk_API&&Tawk_API.maximize){Tawk_API.maximize();} else {alert('El chat se está cargando, intenta en unos segundos 🙌');} }
 </script>
 </body>
 </html>
