@@ -75,7 +75,7 @@
   #rec .top{padding:12px 14px 6px;text-align:center}
   #rec .top b{font-size:17px}
   #rec .modos{display:flex;gap:8px;justify-content:center;margin:8px 0 4px}
-  #rec .modos button{flex:1;max-width:170px;padding:10px;border-radius:12px;border:2px solid #ffffff55;background:none;color:#fff;font-weight:700;font-size:14px}
+  #rec .modos button{flex:1;max-width:130px;padding:10px 4px;border-radius:12px;border:2px solid #ffffff55;background:none;color:#fff;font-weight:700;font-size:14px}
   #rec .modos button.on{background:#db2777;border-color:#db2777}
   #rec .ayuda{font-size:13px;opacity:.85;min-height:18px}
   #recWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:8px;min-height:0}
@@ -190,8 +190,9 @@
   <div class="top">
     <b>✂️ Recorta tu imagen</b>
     <div class="modos">
+      <button id="mPuntos" onclick="modoRec('puntos')">📍 Puntos</button>
       <button id="mCuadro" onclick="modoRec('cuadro')">⬜ Cuadro</button>
-      <button id="mLibre" onclick="modoRec('libre')">✍️ Libre</button>
+      <button id="mLibre" onclick="modoRec('libre')">✍️ Dibujar</button>
     </div>
     <div class="ayuda" id="recAyuda"></div>
   </div>
@@ -449,7 +450,7 @@ async function update(){
 const FOTO={img:null,url:'',w:0,h:0,perim:0};
 $('#fotoIn').onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
-  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;$('#btnRec').style.display='block';procesar();abrirRec();}; im.src=URL.createObjectURL(f);
+  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;REC.pts=null;REC.modo='puntos';$('#btnRec').style.display='block';procesar();abrirRec();}; im.src=URL.createObjectURL(f);
 };
 ['sens','marg'].forEach(id=>$('#'+id).oninput=e=>{$('#v'+(id==='sens'?'Sens':'Marg')).textContent=e.target.value;if(FOTO.img)procesar();});
 $('#guia').onchange=()=>{if(FOTO.img)procesar();};
@@ -524,15 +525,18 @@ function procesar(){
 
 
 /* ===== Recorte a mano ===== */
-const REC={modo:'cuadro',cuadro:null,lazo:null,esc:1,ini:null,dib:false};
+const REC={modo:'puntos',cuadro:null,lazo:null,pts:null,arr:-1,esc:1,ini:null,dib:false};
 function abrirRec(){
   if(!FOTO.orig) return;
   const im=FOTO.orig, cv=$('#recCv'), M=1000, e=Math.min(1,M/Math.max(im.width,im.height));
   REC.esc=e; cv.width=Math.round(im.width*e); cv.height=Math.round(im.height*e);
-  $('#rec').classList.add('on'); modoRec(REC.lazo?'libre':'cuadro');
+  $('#rec').classList.add('on'); modoRec(REC.lazo?'libre':REC.cuadro?'cuadro':'puntos');
 }
-function modoRec(m){REC.modo=m;$('#mCuadro').classList.toggle('on',m==='cuadro');$('#mLibre').classList.toggle('on',m==='libre');
-  $('#recAyuda').textContent=m==='cuadro'?'Arrastra el dedo para marcar el cuadro que quieres':'Dibuja con el dedo alrededor de la figura';
+function ptsIni(){const W=$('#recCv').width,H=$('#recCv').height,n=12,P=[];
+  for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;P.push([W/2+W*.36*Math.cos(a),H/2+H*.40*Math.sin(a)]);}return P;}
+function modoRec(m){REC.modo=m;['Puntos','Cuadro','Libre'].forEach(k=>$('#m'+k).classList.toggle('on',m===k.toLowerCase()));
+  if(m==='puntos'&&!REC.pts)REC.pts=ptsIni();
+  $('#recAyuda').textContent=m==='puntos'?'Mueve los puntos con el dedo hasta la orilla de la figura. Toca la línea para agregar otro punto.':m==='cuadro'?'Arrastra el dedo para marcar el cuadro que quieres':'Dibuja con el dedo alrededor de la figura';
   pintarRec();}
 function pintarRec(){
   const cv=$('#recCv'),x=cv.getContext('2d'),W=cv.width,H=cv.height;
@@ -547,28 +551,47 @@ function pintarRec(){
       L.slice().reverse().forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();x.fill('evenodd');x.restore();
       x.beginPath();L.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();}
     x.strokeStyle='#db2777';x.lineWidth=lw;x.lineJoin='round';x.stroke();}
+  if(REC.modo==='puntos'&&REC.pts){const L=REC.pts;
+    x.save();x.fillStyle='rgba(31,18,53,.55)';x.beginPath();x.rect(0,0,W,H);
+    L.slice().reverse().forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();x.fill('evenodd');x.restore();
+    x.beginPath();L.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();
+    x.strokeStyle='#db2777';x.lineWidth=lw;x.lineJoin='round';x.stroke();
+    const rr=radioRec()*.45;
+    L.forEach((p,i)=>{x.beginPath();x.arc(p[0],p[1],rr,0,7);x.fillStyle=i===REC.arr?'#f59e0b':'#fff';x.fill();x.lineWidth=lw;x.strokeStyle='#db2777';x.stroke();});}
 }
+function radioRec(){const cv=$('#recCv'),r=cv.getBoundingClientRect();return 22*cv.width/(r.width||cv.width);}
 function ptRec(ev){const cv=$('#recCv'),r=cv.getBoundingClientRect();
   return [Math.max(0,Math.min(cv.width,(ev.clientX-r.left)*cv.width/r.width)),Math.max(0,Math.min(cv.height,(ev.clientY-r.top)*cv.height/r.height))];}
 (function(){const cv=$('#recCv');
   cv.addEventListener('pointerdown',ev=>{ev.preventDefault();try{cv.setPointerCapture(ev.pointerId);}catch(e){}
-    const p=ptRec(ev);REC.dib=true;REC.ini=p;
+    const p=ptRec(ev);
+    if(REC.modo==='puntos'){const L=REC.pts,R=radioRec();let bi=-1,bd=1e9;
+      L.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;bi=i;}});
+      if(bd<=R*1.3){REC.arr=bi;}
+      else{ // agregar punto en el lado más cercano
+        let si=0,sd=1e9;for(let i=0;i<L.length;i++){const a=L[i],b=L[(i+1)%L.length],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;
+          let t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1]);if(d<sd){sd=d;si=i;}}
+        L.splice(si+1,0,p);REC.arr=si+1;}
+      REC.dib=true;pintarRec();return;}
+    REC.dib=true;REC.ini=p;
     if(REC.modo==='cuadro')REC.cuadro={x:p[0],y:p[1],w:0,h:0};else REC.lazo=[p];pintarRec();});
   cv.addEventListener('pointermove',ev=>{if(!REC.dib)return;ev.preventDefault();const p=ptRec(ev);
+    if(REC.modo==='puntos'){if(REC.arr>=0)REC.pts[REC.arr]=p;pintarRec();return;}
     if(REC.modo==='cuadro'){const a=REC.ini;REC.cuadro={x:Math.min(a[0],p[0]),y:Math.min(a[1],p[1]),w:Math.abs(p[0]-a[0]),h:Math.abs(p[1]-a[1])};}
     else{const L=REC.lazo,q=L[L.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2)L.push(p);}
     pintarRec();});
-  const fin=()=>{if(!REC.dib)return;REC.dib=false;
+  const fin=()=>{if(!REC.dib)return;REC.dib=false;REC.arr=-1;
     if(REC.modo==='cuadro'&&REC.cuadro&&(REC.cuadro.w<15||REC.cuadro.h<15))REC.cuadro=null;
     if(REC.modo==='libre'&&REC.lazo&&REC.lazo.length<5)REC.lazo=null;pintarRec();};
   cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
 })();
-function borrarRec(){if(REC.modo==='cuadro')REC.cuadro=null;else REC.lazo=null;pintarRec();}
-function sinRec(){REC.cuadro=null;REC.lazo=null;FOTO.img=FOTO.orig;FOTO.lazo=null;$('#rec').classList.remove('on');procesar();}
+function borrarRec(){if(REC.modo==='puntos'){REC.pts=ptsIni();}else if(REC.modo==='cuadro')REC.cuadro=null;else REC.lazo=null;pintarRec();}
+function sinRec(){REC.cuadro=null;REC.lazo=null;REC.pts=null;FOTO.img=FOTO.orig;FOTO.lazo=null;$('#rec').classList.remove('on');procesar();}
 function listoRec(){
   const im=FOTO.orig,e=REC.esc;let bx;
-  if(REC.modo==='libre'&&REC.lazo){
-    let x0=1e9,y0=1e9,x1=-1,y1=-1;REC.lazo.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);});
+  const poli=REC.modo==='puntos'?REC.pts:REC.modo==='libre'?REC.lazo:null;
+  if(poli){
+    let x0=1e9,y0=1e9,x1=-1,y1=-1;poli.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);});
     bx={x:x0/e,y:y0/e,w:(x1-x0)/e,h:(y1-y0)/e};
   } else if(REC.modo==='cuadro'&&REC.cuadro){const c=REC.cuadro;bx={x:c.x/e,y:c.y/e,w:c.w/e,h:c.h/e};}
   else return alert(REC.modo==='cuadro'?'Primero marca un cuadro con el dedo ✋':'Primero dibuja alrededor de la figura ✍️');
@@ -576,8 +599,8 @@ function listoRec(){
   bx.w=Math.max(2,Math.min(im.width-bx.x,Math.ceil(bx.w)));bx.h=Math.max(2,Math.min(im.height-bx.y,Math.ceil(bx.h)));
   const c=document.createElement('canvas');c.width=bx.w;c.height=bx.h;c.getContext('2d').drawImage(im,-bx.x,-bx.y);
   FOTO.img=c;
-  FOTO.lazo=(REC.modo==='libre')?REC.lazo.map(p=>[p[0]/e-bx.x,p[1]/e-bx.y]):null;
-  if(REC.modo==='cuadro')REC.lazo=null;else REC.cuadro=null;
+  FOTO.lazo=poli?poli.map(p=>[p[0]/e-bx.x,p[1]/e-bx.y]):null;
+  if(REC.modo!=='libre')REC.lazo=null;if(REC.modo!=='cuadro')REC.cuadro=null;
   $('#rec').classList.remove('on');procesar();
 }
 
