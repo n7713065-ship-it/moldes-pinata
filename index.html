@@ -52,6 +52,8 @@
   .aviso{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fde68a;border-radius:14px;padding:12px;font-size:14px;margin-bottom:10px;display:none}
   .steps{font-size:14px;padding-left:20px}
   .steps li{margin:6px 0}
+  .quitarAd{margin-top:8px;border:0;background:none;color:var(--a);font-weight:700;font-size:12px;text-decoration:underline}
+  body.sinAds .ad{display:none!important}
   .ad{border:1px dashed #e9cadb;border-radius:12px;padding:14px;text-align:center;color:#b99aac;font-size:12px;margin-bottom:14px}
   .cross{display:block;text-align:center;background:#eff6ff;color:#1d4ed8;border-radius:14px;padding:12px;font-weight:700;text-decoration:none;margin-bottom:14px}
   footer{text-align:center;color:#a08aa0;font-size:12px;padding:24px}
@@ -136,7 +138,7 @@
       </div>
       <p class="hint">Tip: 50–60 cm es el tamaño más común para fiestas infantiles.</p>
     </div>
-    <div class="ad">Espacio para anuncio</div>
+    <div class="ad">Espacio para anuncio<br><button class="quitarAd" onclick="abrirPro()">✨ Quitar anuncios</button></div>
   </div>
 
   <div class="col">
@@ -164,7 +166,7 @@
       <ol class="steps" id="pasos"></ol>
     </div>
     <a class="cross" href="https://cv-gratis.vercel.app" target="_blank">📄 ¿Buscas trabajo? Haz tu CV gratis aquí →</a>
-    <div class="ad">Espacio para anuncio</div>
+    <div class="ad">Espacio para anuncio<br><button class="quitarAd" onclick="abrirPro()">✨ Quitar anuncios</button></div>
   </div>
 </div>
 
@@ -172,11 +174,11 @@
 <div class="modal" id="modal">
   <div class="mbox">
     <div style="font-size:38px">🎉</div>
-    <h2>Desbloquea los moldes Pro</h2>
+    <h2>Hazte Pro</h2>
     <div class="price" id="precio"></div>
     <ul>
       <li>✅ Todas las figuras Pro</li>
-      <li>✅ Moldes ilimitados con tus imágenes 📷</li>
+      <li>✅ Sin anuncios 🚫</li>
       <li>✅ Números dobles (15, 50...) y nombres</li>
       <li>✅ Cualquier tamaño, sin marca de agua</li>
       <li>✅ Pago único, para siempre</li>
@@ -220,7 +222,7 @@ function cono(){ // plantilla desarrollada de un pico (cono)
 
 /* Figuras: todas originales y genéricas */
 const SH=[
-  {id:'foto',n:'📷 Tu imagen',pro:1,img:1},
+  {id:'foto',n:'📷 Tu imagen',pro:0,img:1},
   {id:'texto',n:'Número o letra',pro:0},
   {id:'estrella',n:'Estrella',pro:0,parts:starPts(5,48,22)},
   {id:'corazon',n:'Corazón',pro:0,parts:'<path d="M50 92C22 72 2 54 8 30C14 8 42 6 50 26C58 6 86 8 92 30C98 54 78 72 50 92Z"/>'},
@@ -292,7 +294,7 @@ let filtro='todos';
 function drawShapes(){
   $('#shapes').innerHTML=SH.map(sh=>{
     if(filtro==='gratis'&&sh.pro||filtro==='pro'&&!sh.pro) return '';
-    if(sh.img) return `<div class="sh ${sh.id===st.id?'on':''}" onclick="pick('${sh.id}')"><span class="tag pro">⭐ PRO</span><svg viewBox="0 0 100 100"><rect x="14" y="20" width="72" height="60" rx="10" fill="#fdf2f8" stroke="#111" stroke-width="4"/><circle cx="50" cy="50" r="15" fill="none" stroke="#111" stroke-width="4"/><rect x="34" y="12" width="22" height="10" rx="3" fill="#111"/></svg><b>${sh.n}</b></div>`;
+    if(sh.img) return `<div class="sh ${sh.id===st.id?'on':''}" onclick="pick('${sh.id}')"><span class="tag">GRATIS</span><svg viewBox="0 0 100 100"><rect x="14" y="20" width="72" height="60" rx="10" fill="#fdf2f8" stroke="#111" stroke-width="4"/><circle cx="50" cy="50" r="15" fill="none" stroke="#111" stroke-width="4"/><rect x="34" y="12" width="22" height="10" rx="3" fill="#111"/></svg><b>${sh.n}</b></div>`;
     const d=shapeData(sh,'5'), b=medir(d.parts,sh.id==='texto'?'5':undefined), pad=b.h*.08;
     return `<div class="sh ${sh.id===st.id?'on':''}" onclick="pick('${sh.id}')"><span class="tag ${sh.pro?'pro':''}">${sh.pro?'⭐ PRO':'GRATIS'}</span>
       <svg viewBox="${b.x-pad} ${b.y-pad} ${b.w+pad*2} ${b.h+pad*2}">${grupo(d,b.h*.05,sh.ev,b.h*.015,'#fdf2f8')}</svg><b>${sh.n}</b></div>`;
@@ -333,7 +335,6 @@ function calc(){
 let usos=0; try{usos=+localStorage.getItem('pinata_fotos')||0;}catch(e){}
 const quedan=()=>Math.max(0,FOTOS_GRATIS-usos);
 const isPro=()=>{const sh=SH.find(s=>s.id===st.id);
-  if(sh.img) return quedan()===0;
   return sh.pro||(sh.id==='texto'&&(st.txt||'').length>1);};
 const letra=i=>String.fromCharCode(65+i);
 
@@ -363,11 +364,11 @@ function raster(c){
 
 let ultimo=null;
 async function update(){
-  save();
+  save(); document.body.classList.toggle('sinAds',!!st.pro);
   const sh=SH.find(s=>s.id===st.id);
   $('#boxTexto').style.display=sh.id==='texto'?'block':'none';
   $('#boxFoto').style.display=sh.img?'block':'none';
-  $('#gratisFoto').innerHTML=st.pro?'⭐ Tienes moldes Pro ilimitados.':(quedan()>0?`🎁 Te quedan <b>${quedan()} de ${FOTOS_GRATIS}</b> moldes gratis con tu imagen.`:'Ya usaste tus moldes gratis. Desbloquea Pro para seguir haciendo moldes con tus imágenes ⭐');
+  $('#gratisFoto').innerHTML='🎁 <b>Gratis e ilimitado.</b> Haz todos los moldes que quieras con tus imágenes.';
   $('#nPaso').textContent=(sh.id==='texto'||sh.img)?'3':'2';
   $('#lblAlto').textContent=sh.cone?'Largo de cada pico (cm)':'Alto de la piñata (cm)';
   const c=calc(), R=await raster(c); ultimo={c,R};
@@ -483,7 +484,7 @@ function imprimir(){
   if(isPro()&&!st.pro){ $('#modal').classList.add('on'); return; }
   if(!ultimo) return;
   if(ultimo.c.sh.img){ if(!FOTO.url) return alert('Primero sube tu imagen 📷');
-    if(!st.pro){usos++;try{localStorage.setItem('pinata_fotos',usos);}catch(e){}} }
+  }
   const {c,R}=ultimo, used=R.tiles.filter(t=>t.hit);
   const nom=c.sh.id==='texto'?`"${esc(st.txt)}"`:c.sh.n;
   const fig=`<g transform="${c.tf}">${grupo(c.d,c.sw,c.sh.ev,c.dsw)}</g>`;
@@ -504,6 +505,7 @@ function imprimir(){
 }
 
 /* Pago / desbloqueo */
+function abrirPro(){ $('#modal').classList.add('on'); }
 function cerrar(){$('#modal').classList.remove('on');$('#msg').textContent='';}
 function pagar(){ if(LINK_PAGO) window.open(LINK_PAGO,'_blank'); else $('#msg').textContent='Los pagos estarán disponibles muy pronto 🙌'; }
 function comprobante(){ window.open('https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Hola, ya pagué los Moldes Pro de piñata. Aquí está mi comprobante:'),'_blank'); }
