@@ -425,7 +425,7 @@ async function update(){
   $('#gratisFoto').innerHTML='🎁 <b>Gratis e ilimitado.</b> Haz todos los moldes que quieras con tus imágenes.';
   $('#nPaso').textContent=(sh.id==='texto'||sh.img)?'3':'2';
   $('#lblAlto').textContent=sh.cone?'Largo de cada pico (cm)':'Alto de la piñata (cm)';
-  const esPoster=sh.img&&FOTO.modo==='poster';
+  const esPoster=sh.img&&FOTO.orig&&(FOTO.modo==='poster'||FOTO.url);
   $('#posterCtl').style.display=esPoster&&FOTO.orig?'block':'none';
   ['#zoomRow','#btnFill','#boxTam'].forEach(q=>$(q).style.display=esPoster?'none':'');
   $('#prev').classList.toggle('arrastra',!!(esPoster&&FOTO.orig));
@@ -478,7 +478,7 @@ async function update(){
 const FOTO={img:null,url:'',w:0,h:0,perim:0,modo:'poster'};
 $('#fotoIn').onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
-  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;REC.pts=null;REC.modo='cuadro';$('#btnRec').style.display='block';PST.cx=im.width/2;PST.cy=im.height/2;PST.z=1;$('#pZoom').value=1;procesar();if(FOTO.modo==='silueta')abrirRec();}; im.src=URL.createObjectURL(f);
+  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;REC.pts=null;REC.modo='cuadro';$('#btnRec').style.display='block';procesar();if(FOTO.modo==='poster')pAjustar();update();if(FOTO.modo==='silueta')abrirRec();}; im.src=URL.createObjectURL(f);
 };
 ['sens','marg'].forEach(id=>$('#'+id).oninput=e=>{$('#v'+(id==='sens'?'Sens':'Marg')).textContent=e.target.value;if(FOTO.img)procesar();});
 $('#guia').onchange=()=>{if(FOTO.img)procesar();};
@@ -549,6 +549,7 @@ function procesar(){
   for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){const i=py*HW+px;
     if(HM[i]&&((px>0&&!HM[i-1])||(px<HW-1&&!HM[i+1])||(py>0&&!HM[i-HW])||(py<HH-1&&!HM[i+HW]))){edge++;if(linea)ox.fillRect(px-x0-3,py-y0-3,7,7);}}
   FOTO.url=oc.toDataURL('image/png'); FOTO.w=OW; FOTO.h=OH; FOTO.perim=edge*1.1;
+  if(FOTO.modo==='silueta')pAjustar();
   update();
 }
 
@@ -660,15 +661,19 @@ function modoFoto(m){FOTO.modo=m;
   $('#silOpc').style.display=m==='silueta'?'block':'none';
   $('#mfHint').innerHTML=m==='poster'?'La foto completa llena todas las hojas, a todo color. Ideal para pegarla en la cara de la piñata.':'Recorta la figura y te da el molde con su forma.';
   if(arguments[1])return;
-  if(m==='silueta'&&FOTO.orig&&!FOTO.url)procesar(); else update();}
-function pCaja(){const iw=FOTO.orig.width,ih=FOTO.orig.height,A=(PST.c*CW)/(PST.r*CH);
+  if(m==='silueta'&&FOTO.orig&&!FOTO.url){procesar();return;}
+  if(FOTO.orig)pAjustar(); update();}
+function pSrc(){return FOTO.modo==='silueta'&&FOTO.url?{src:FOTO.url,w:FOTO.w,h:FOTO.h}:{src:FOTO.orig.src,w:FOTO.orig.width,h:FOTO.orig.height};}
+function pAjustar(){const S=pSrc(),A=(PST.c*CW)/(PST.r*CH);PST.cx=S.w/2;PST.cy=S.h/2;
+  PST.z=FOTO.modo==='silueta'?(S.w/S.h>A?S.h*A/S.w:S.w/(A*S.h))*0.97:1;$('#pZoom').value=PST.z;}
+function pCaja(){const S=pSrc(),iw=S.w,ih=S.h,A=(PST.c*CW)/(PST.r*CH);
   let bw,bh; if(iw/ih>A){bh=ih;bw=ih*A;}else{bw=iw;bh=iw/A;}
   bw/=PST.z;bh/=PST.z;
   const cl=(v,a,b)=>Math.max(Math.min(a,b),Math.min(Math.max(a,b),v));
   PST.cx=cl(PST.cx,bw/2,iw-bw/2);PST.cy=cl(PST.cy,bh/2,ih-bh/2);
   return {x:PST.cx-bw/2,y:PST.cy-bh/2,w:bw,h:bh};}
 function pFig(id){const b=pCaja(),GW=PST.c*CW,GH=PST.r*CH;
-  return `<svg${id?' id="'+id+'"':''} x="0" y="0" width="${GW}" height="${GH}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${FOTO.orig.src}" x="0" y="0" width="${FOTO.orig.width}" height="${FOTO.orig.height}"/></svg>`;}
+  return `<svg${id?' id="'+id+'"':''} x="0" y="0" width="${GW}" height="${GH}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${pSrc().src}" x="0" y="0" width="${pSrc().w}" height="${pSrc().h}"/></svg>`;}
 function renderPoster(){
   ultimo={poster:1};
   const GW=PST.c*CW,GH=PST.r*CH;let grid='';
@@ -676,18 +681,27 @@ function renderPoster(){
     grid+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#db2777" stroke-opacity=".7" stroke-width="${GW/250}" stroke-dasharray="${GW/80} ${GW/120}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#db2777" stroke-width="${CW/200}" opacity=".8" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
   $('#prev').innerHTML=`<svg viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/>${pFig('pimg')}${grid}</svg>`;
   $('#pHojas').textContent=`${PST.c} × ${PST.r}`;
-  $('#stHojas').textContent=PST.c*PST.r;$('#stAncho').textContent=Math.round(GW)+' cm';$('#stTira').textContent=Math.round(GH)+' cm';
-  $('#stTiraL').textContent='de alto';
+  $('#stHojas').textContent=PST.c*PST.r;$('#stAncho').textContent=Math.round(GW)+' cm';
+  if(FOTO.modo==='silueta'){const b=pCaja(),H=GH*Math.min(1,FOTO.h/b.h);$('#stTira').textContent=Math.max(10,Math.min(25,Math.round(H*.25)))+' cm';$('#stTiraL').textContent='de tira lateral';}
+  else{$('#stTira').textContent=Math.round(GH)+' cm';$('#stTiraL').textContent='de alto';}
   $('#btnPrint').textContent='🖨️ Imprimir / Descargar PDF';$('#btnPrint').classList.remove('pro');$('#aviso').style.display='none';
   $('#pasos').innerHTML=pPasos();
 }
-function pPasos(){return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
+function pPasos(){
+  if(FOTO.modo==='silueta'){const b=pCaja(),k=(PST.c*CW)/b.w,H=FOTO.h*k,prof=Math.max(10,Math.min(25,Math.round(H*.25))),largo=Math.ceil((FOTO.perim*k+10)/5)*5;
+    return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
+    <li>Recorta el margen y <b>une las hojas</b> siguiendo las letras (A1, A2, B1…) con cinta.</li>
+    <li>Calca la figura en cartón y recorta <b>2 piezas iguales</b>: frente y vuelta.</li>
+    <li>Recorta una <b>tira de cartón de ${prof} cm de ancho</b> y unos <b>${largo} cm de largo</b> en total (puedes unir varias). Es la pared de la piñata.</li>
+    <li>Pega la tira alrededor de una pieza con cinta, mete los dulces y cierra con la otra pieza.</li>
+    <li>Forra con papel crepé o de china y ¡a romperla! 🎉</li>`;}
+  return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
     <li>Recorta el margen blanco y <b>une las hojas</b> siguiendo las letras (A1, A2, B1…) con cinta o pegamento.</li>
     <li>Pega la imagen sobre cartón y recorta la orilla de la figura.</li>
     <li>Usa esa pieza como la cara de tu piñata y forra lo demás con papel de china. 🎉</li>`;}
 function pVista(){const e=document.getElementById('pimg');if(!e)return;const b=pCaja();e.setAttribute('viewBox',`${b.x} ${b.y} ${b.w} ${b.h}`);}
 function hojasP(d){let i=PRESETS.findIndex(p=>p[0]===PST.c&&p[1]===PST.r);i=Math.max(0,Math.min(PRESETS.length-1,(i<0?2:i)+d));
-  [PST.c,PST.r]=PRESETS[i];renderPoster();}
+  [PST.c,PST.r]=PRESETS[i];if(FOTO.modo==='silueta')pAjustar();renderPoster();}
 function zoomP(d){PST.z=Math.max(0.3,Math.min(5,PST.z+d));$('#pZoom').value=PST.z;pVista();}
 $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
 (function(){const el=$('#prev');let ini=null;
@@ -715,7 +729,7 @@ $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
 function imprimirPoster(){
   const GW=PST.c*CW,GH=PST.r*CH,fig=pFig();
   let mapa='';for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)mapa+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#999" stroke-width="${GW/250}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/3.5}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#555" stroke-width="${CW/150}" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
-  let html=`<div class="page"><div class="ins"><h1>Imagen para piñata</h1>
+  let html=`<div class="page"><div class="ins"><h1>${FOTO.modo==='silueta'?'Molde de piñata':'Imagen para piñata'}</h1>
     <p>Ancho: <b>${Math.round(GW)} cm</b> · Alto: <b>${Math.round(GH)} cm</b> · Hojas: <b>${PST.c*PST.r}</b></p>
     <h2>Cómo unir las hojas</h2><div class="map"><svg viewBox="0 0 ${GW} ${GH}" width="100%">${fig}${mapa}</svg></div>
     <h2>Pasos</h2><ol>${pPasos()}</ol>
