@@ -186,7 +186,8 @@
       <div id="silHint" style="display:none;text-align:center;margin:12px 0 0">
         <p class="hint" style="margin:0">👆 Arrastra la figura para moverla dentro de las hojas.</p>
         <button type="button" id="btnFijo" onclick="fijarAlto()" style="margin-top:8px;padding:9px 16px;border-radius:999px;border:2px solid var(--a);background:var(--a);color:#fff;font-weight:800;font-size:14px">🔒 Altura fija</button>
-        <p class="hint" id="fijoHint" style="margin:6px 0 0">Los cm no cambian al usar los dedos. Toca para desbloquear el zoom con dos dedos.</p>
+        <p class="hint" id="fijoHint" style="margin:6px 0 0">Con dos dedos acercas la vista para acomodarla mejor. Los cm no cambian.</p>
+        <button type="button" id="btnVista" onclick="vistaNormal()" style="display:none;margin-top:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13px">↺ Ver completo</button>
       </div>
       <div class="zoom" id="zoomRow">
         <button onclick="paso(-5)">－</button>
@@ -393,9 +394,17 @@ function calc(){
   return {sh,d,b,H,s,sw,m,W,Ht,cols,rows,ox,oy,ox0,oy0,tf,tf0,dsw:0.12/s};
 }
 const SIL={dx:0,dy:0,fijo:true};
+const VIEW={z:1,cx:null,cy:null,GW:0,GH:0};
+function aplicaVista(GW,GH){if(GW){VIEW.GW=GW;VIEW.GH=GH;}GW=VIEW.GW;GH=VIEW.GH;const sv=document.getElementById('prevSvg');if(!sv)return;
+  VIEW.z=Math.max(1,Math.min(6,VIEW.z));const W0=GW*1.04,H0=GH*1.04,w=W0/VIEW.z,h=H0/VIEW.z;
+  if(VIEW.cx===null||VIEW.z===1){VIEW.cx=GW/2;VIEW.cy=GH/2;}
+  VIEW.cx=Math.max(-GW*.02+w/2,Math.min(GW*1.02-w/2,VIEW.cx));VIEW.cy=Math.max(-GH*.02+h/2,Math.min(GH*1.02-h/2,VIEW.cy));
+  sv.setAttribute('viewBox',`${VIEW.cx-w/2} ${VIEW.cy-h/2} ${w} ${h}`);
+  const b=document.getElementById('btnVista');if(b)b.style.display=VIEW.z>1.02?'inline-block':'none';}
+function vistaNormal(){VIEW.z=1;aplicaVista();}
 function fijarAlto(){SIL.fijo=!SIL.fijo;const b=$('#btnFijo');
-  b.textContent=SIL.fijo?'🔒 Altura fija':'🔓 Zoom con dos dedos';b.style.background=SIL.fijo?'var(--a)':'#fff';b.style.color=SIL.fijo?'#fff':'var(--a)';
-  $('#fijoHint').textContent=SIL.fijo?'Los cm no cambian al usar los dedos. Toca para desbloquear el zoom con dos dedos.':'Con dos dedos cambias el tamaño (los cm). Toca para fijar la altura.';}
+  b.textContent=SIL.fijo?'🔒 Altura fija':'🔓 Dos dedos cambian los cm';b.style.background=SIL.fijo?'var(--a)':'#fff';b.style.color=SIL.fijo?'#fff':'var(--a)';
+  $('#fijoHint').textContent=SIL.fijo?'Con dos dedos acercas la vista para acomodarla mejor. Los cm no cambian.':'Con dos dedos cambias el tamaño (los cm). Toca para fijar la altura.';}
 let usos=0; try{usos=+localStorage.getItem('pinata_fotos')||0;}catch(e){}
 const quedan=()=>Math.max(0,FOTOS_GRATIS-usos);
 const isPro=()=>{const sh=SH.find(s=>s.id===st.id);
@@ -459,7 +468,8 @@ async function update(){
       (hit?`<text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#db2777" opacity=".55" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`:'');
   }
   const pro=isPro()&&!st.pro;
-  $('#prev').innerHTML=`<svg viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/><g id="figG" transform="${c.tf}">${grupo(c.d,c.sw,c.sh.ev,c.dsw)}</g>${grid}</svg>`+(pro?'<div class="wm"><span>PREMIUM</span></div>':'');
+  $('#prev').innerHTML=`<svg id="prevSvg" viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/><g id="figG" transform="${c.tf}">${grupo(c.d,c.sw,c.sh.ev,c.dsw)}</g>${grid}</svg>`+(pro?'<div class="wm"><span>PREMIUM</span></div>':'');
+  if(sh.img&&FOTO.modo==='silueta')aplicaVista(GW,GH); else VIEW.z=1;
   $('#aviso').style.display=pro?'block':'none';
   $('#aviso').innerHTML=sh.img?'⭐ Ya usaste tus 5 moldes gratis con imagen. Desbloquea Pro para seguir.':'⭐ Esta figura es <b>Pro</b>. Puedes verla gratis; para imprimirla, desbloquea todos los moldes Pro.';
   $('#btnPrint').textContent=pro?'⭐ Desbloquear e imprimir':'🖨️ Imprimir / Descargar PDF';
@@ -722,7 +732,9 @@ $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
     const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
     const dist=pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
     if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,d:dist,dx:SIL.dx,dy:SIL.dy,alto:st.alto};return;}
-    if(pts.length>1&&SIL.fijo)return;
+    if(pts.length>1&&SIL.fijo){if(ini.vz===undefined){ini.vz=VIEW.z;ini.vcx=VIEW.cx;ini.vcy=VIEW.cy;}
+      if(ini.d>10)VIEW.z=ini.vz*dist/ini.d;const kv=(VIEW.GW*1.04/ini.vz)/sv.getBoundingClientRect().width;
+      VIEW.cx=ini.vcx-(cx-ini.x)*kv;VIEW.cy=ini.vcy-(cy-ini.y)*kv;aplicaVista();return;}
     if(pts.length>1&&ini.d>10){const na=Math.max(20,Math.min(150,Math.round(ini.alto*dist/ini.d)));pend=na;
       const r=na/st.alto,fx=c.ox+c.W/2,fy=c.oy+c.Ht/2;
       g.setAttribute('transform',`translate(${fx} ${fy}) scale(${r}) translate(${-fx} ${-fy}) ${c.tf}`);
