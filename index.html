@@ -179,9 +179,9 @@
       <div class="aviso" id="aviso">⭐ Esta figura es <b>Pro</b>. Puedes verla gratis; para imprimirla, desbloquea todos los moldes Pro.</div>
       <div class="prev" id="prev"></div>
       <div id="posterCtl">
-        <p class="hint" style="text-align:center;margin:0">👆 Arrastra la foto con el dedo para moverla. Con dos dedos la haces más grande.</p>
+        <p class="hint" style="text-align:center;margin:0">👆 Arrastra la foto con el dedo para moverla. Con dos dedos la alejas o la acercas.</p>
         <div class="fila"><button onclick="hojasP(-1)">－</button><div class="mid">📄 Hojas<br><b id="pHojas">2 × 2</b></div><button onclick="hojasP(1)">＋</button></div>
-        <div class="fila"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Acercar foto<input type="range" id="pZoom" min="1" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
+        <div class="fila"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Alejar / acercar foto<input type="range" id="pZoom" min="0.3" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
       </div>
       <div class="zoom" id="zoomRow">
         <button onclick="paso(-5)">－</button>
@@ -664,7 +664,8 @@ function modoFoto(m){FOTO.modo=m;
 function pCaja(){const iw=FOTO.orig.width,ih=FOTO.orig.height,A=(PST.c*CW)/(PST.r*CH);
   let bw,bh; if(iw/ih>A){bh=ih;bw=ih*A;}else{bw=iw;bh=iw/A;}
   bw/=PST.z;bh/=PST.z;
-  PST.cx=Math.max(bw/2,Math.min(iw-bw/2,PST.cx));PST.cy=Math.max(bh/2,Math.min(ih-bh/2,PST.cy));
+  const cl=(v,a,b)=>Math.max(Math.min(a,b),Math.min(Math.max(a,b),v));
+  PST.cx=cl(PST.cx,bw/2,iw-bw/2);PST.cy=cl(PST.cy,bh/2,ih-bh/2);
   return {x:PST.cx-bw/2,y:PST.cy-bh/2,w:bw,h:bh};}
 function pFig(id){const b=pCaja(),GW=PST.c*CW,GH=PST.r*CH;
   return `<svg${id?' id="'+id+'"':''} x="0" y="0" width="${GW}" height="${GH}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${FOTO.orig.src}" x="0" y="0" width="${FOTO.orig.width}" height="${FOTO.orig.height}"/></svg>`;}
@@ -672,7 +673,7 @@ function renderPoster(){
   ultimo={poster:1};
   const GW=PST.c*CW,GH=PST.r*CH;let grid='';
   for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)
-    grid+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#fff" stroke-width="${GW/250}" stroke-dasharray="${GW/80} ${GW/120}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#db2777" stroke-width="${CW/200}" opacity=".8" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
+    grid+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#db2777" stroke-opacity=".7" stroke-width="${GW/250}" stroke-dasharray="${GW/80} ${GW/120}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#db2777" stroke-width="${CW/200}" opacity=".8" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
   $('#prev').innerHTML=`<svg viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/>${pFig('pimg')}${grid}</svg>`;
   $('#pHojas').textContent=`${PST.c} × ${PST.r}`;
   $('#stHojas').textContent=PST.c*PST.r;$('#stAncho').textContent=Math.round(GW)+' cm';$('#stTira').textContent=Math.round(GH)+' cm';
@@ -687,22 +688,29 @@ function pPasos(){return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (s
 function pVista(){const e=document.getElementById('pimg');if(!e)return;const b=pCaja();e.setAttribute('viewBox',`${b.x} ${b.y} ${b.w} ${b.h}`);}
 function hojasP(d){let i=PRESETS.findIndex(p=>p[0]===PST.c&&p[1]===PST.r);i=Math.max(0,Math.min(PRESETS.length-1,(i<0?2:i)+d));
   [PST.c,PST.r]=PRESETS[i];renderPoster();}
-function zoomP(d){PST.z=Math.max(1,Math.min(5,PST.z+d));$('#pZoom').value=PST.z;pVista();}
+function zoomP(d){PST.z=Math.max(0.3,Math.min(5,PST.z+d));$('#pZoom').value=PST.z;pVista();}
 $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
-(function(){const el=$('#prev'),P=new Map();let ini=null;
+(function(){const el=$('#prev');let ini=null;
   const activo=()=>el.classList.contains('arrastra');
-  el.addEventListener('pointerdown',ev=>{if(!activo())return;ev.preventDefault();try{el.setPointerCapture(ev.pointerId);}catch(e){}
-    P.set(ev.pointerId,[ev.clientX,ev.clientY]);ini=null;});
-  el.addEventListener('pointermove',ev=>{if(!activo()||!P.has(ev.pointerId))return;ev.preventDefault();
-    P.set(ev.pointerId,[ev.clientX,ev.clientY]);const pts=[...P.values()],e=document.getElementById('pimg');if(!e)return;
+  function mover(pts){const e=document.getElementById('pimg');if(!e)return;
     const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
     const dist=pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
     if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,d:dist,z:PST.z,pcx:PST.cx,pcy:PST.cy};return;}
-    if(pts.length>1&&ini.d>10){PST.z=Math.max(1,Math.min(5,ini.z*dist/ini.d));$('#pZoom').value=PST.z;}
+    if(pts.length>1&&ini.d>10){PST.z=Math.max(0.3,Math.min(5,ini.z*dist/ini.d));$('#pZoom').value=PST.z;}
     const b=pCaja(),k=b.w/e.getBoundingClientRect().width;
-    PST.cx=ini.pcx-(cx-ini.x)*k;PST.cy=ini.pcy-(cy-ini.y)*k;pVista();});
-  const fin=ev=>{P.delete(ev.pointerId);ini=null;};
-  el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin);
+    PST.cx=ini.pcx-(cx-ini.x)*k;PST.cy=ini.pcy-(cy-ini.y)*k;pVista();}
+  const tp=ev=>[...ev.touches].map(t=>[t.clientX,t.clientY]);
+  el.addEventListener('touchstart',ev=>{if(!activo())return;ev.preventDefault();ini=null;},{passive:false});
+  el.addEventListener('touchmove',ev=>{if(!activo())return;ev.preventDefault();mover(tp(ev));},{passive:false});
+  el.addEventListener('touchend',ev=>{ini=null;},{passive:false});
+  // iPhone: evita que la página haga zoom en vez de la foto
+  ['gesturestart','gesturechange','gestureend'].forEach(n=>el.addEventListener(n,ev=>{if(activo())ev.preventDefault();},{passive:false}));
+  // computadora: arrastrar con el mouse y la rueda para zoom
+  let md=false;
+  el.addEventListener('mousedown',ev=>{if(!activo())return;md=true;ini=null;ev.preventDefault();});
+  window.addEventListener('mousemove',ev=>{if(md)mover([[ev.clientX,ev.clientY]]);});
+  window.addEventListener('mouseup',()=>{md=false;ini=null;});
+  el.addEventListener('wheel',ev=>{if(!activo())return;ev.preventDefault();zoomP(ev.deltaY<0?0.1:-0.1);},{passive:false});
 })();
 function imprimirPoster(){
   const GW=PST.c*CW,GH=PST.r*CH,fig=pFig();
