@@ -83,6 +83,15 @@
   #rec .bot{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
   #rec .bot button{flex:1;padding:13px 6px;border-radius:12px;border:none;font-weight:800;font-size:14px}
   .btnRec{width:100%;margin-top:10px;padding:12px;border-radius:12px;border:2px dashed #db2777;background:#fdf2f8;color:#db2777;font-weight:800;font-size:15px}
+  .modoFoto{display:flex;gap:8px;margin:10px 0}
+  .modoFoto button{flex:1;padding:11px 6px;border-radius:12px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:13px;color:var(--text)}
+  .modoFoto button.on{border-color:var(--a);background:#fdf2f8;color:var(--a)}
+  #posterCtl{display:none;margin-top:12px}
+  #posterCtl .fila{display:flex;align-items:center;gap:10px;margin-top:8px}
+  #posterCtl .fila>button{width:44px;height:44px;border-radius:50%;border:none;background:var(--a);color:#fff;font-size:22px;font-weight:800;flex:none}
+  #posterCtl .fila .mid{flex:1;text-align:center;font-size:14px;color:var(--muted)}
+  #posterCtl .fila .mid b{color:var(--text);font-size:17px}
+  .prev.arrastra{touch-action:none;cursor:grab}
   /* hojas para imprimir */
   #print{display:none}
   @media print{
@@ -134,6 +143,12 @@
     <div class="box" id="boxFoto" style="display:none">
       <h3>2. Sube tu imagen</h3>
       <input type="file" id="fotoIn" accept="image/*">
+      <div class="modoFoto">
+        <button type="button" id="mfPoster" onclick="modoFoto('poster')">🖼️ Imagen en hojas</button>
+        <button type="button" id="mfSil" onclick="modoFoto('silueta')">✂️ Silueta</button>
+      </div>
+      <p class="hint" id="mfHint"></p>
+      <div id="silOpc">
       <button type="button" class="btnRec" id="btnRec" style="display:none" onclick="abrirRec()">✂️ Recortar a mano</button>
       <div class="aviso" id="gratisFoto" style="display:block;background:#ecfdf5;border-color:#a7f3d0"></div>
       <p class="hint">Funciona mejor con un dibujo o personaje sobre <b>fondo blanco o liso</b>.</p>
@@ -141,10 +156,12 @@
       <input type="range" id="sens" min="10" max="140" value="45" style="padding:0">
       <label>Margen alrededor de la figura: <b id="vMarg">4</b></label>
       <input type="range" id="marg" min="0" max="20" value="4" style="padding:0">
-      <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="guia" checked style="width:auto"> Mostrar el dibujo de guía dentro del molde</label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="guia" checked style="width:auto"> Mostrar el dibujo dentro del molde</label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="linea" style="width:auto"> Línea negra en la orilla</label>
+      </div>
       <p class="hint">Usa imágenes que sean tuyas o que puedas usar, solo para uso personal.</p>
     </div>
-    <div class="box">
+    <div class="box" id="boxTam">
       <h3><span id="nPaso">3</span>. Tamaño</h3>
       <label id="lblAlto">Alto de la piñata (cm)</label>
       <input id="alto" type="number" inputmode="numeric" min="20" max="150" value="60">
@@ -161,16 +178,21 @@
       <h3>Tu molde</h3>
       <div class="aviso" id="aviso">⭐ Esta figura es <b>Pro</b>. Puedes verla gratis; para imprimirla, desbloquea todos los moldes Pro.</div>
       <div class="prev" id="prev"></div>
-      <div class="zoom">
+      <div id="posterCtl">
+        <p class="hint" style="text-align:center;margin:0">👆 Arrastra la foto con el dedo para moverla. Con dos dedos la haces más grande.</p>
+        <div class="fila"><button onclick="hojasP(-1)">－</button><div class="mid">📄 Hojas<br><b id="pHojas">2 × 2</b></div><button onclick="hojasP(1)">＋</button></div>
+        <div class="fila"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Acercar foto<input type="range" id="pZoom" min="1" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
+      </div>
+      <div class="zoom" id="zoomRow">
         <button onclick="paso(-5)">－</button>
         <div style="flex:1"><input type="range" id="altoR" min="20" max="150" value="60" style="padding:0"><div class="zl">Alto: <b id="altoV">60</b> cm</div></div>
         <button onclick="paso(5)">＋</button>
       </div>
-      <button class="fill" onclick="llenar()">⤢ Hacerlo lo más grande posible en estas hojas</button>
+      <button class="fill" id="btnFill" onclick="llenar()">⤢ Hacerlo lo más grande posible en estas hojas</button>
       <div class="stats">
         <div><b id="stHojas">–</b>hojas carta</div>
         <div><b id="stAncho">–</b>ancho total</div>
-        <div><b id="stTira">–</b>de tira lateral</div>
+        <div><b id="stTira">–</b><span id="stTiraL">de tira lateral</span></div>
       </div>
       <button class="cta" id="btnPrint" onclick="imprimir()">🖨️ Imprimir / Descargar PDF</button>
       <p class="hint" style="text-align:center">En iPhone: toca imprimir → botón de compartir → "Guardar en Archivos". Imprime al <b>100%</b>, sin "ajustar a la página".</p>
@@ -190,8 +212,8 @@
   <div class="top">
     <b>✂️ Recorta tu imagen</b>
     <div class="modos">
-      <button id="mPuntos" onclick="modoRec('puntos')">📍 Puntos</button>
       <button id="mCuadro" onclick="modoRec('cuadro')">⬜ Cuadro</button>
+      <button id="mPuntos" onclick="modoRec('puntos')">📍 Puntos</button>
       <button id="mLibre" onclick="modoRec('libre')">✍️ Dibujar</button>
     </div>
     <div class="ayuda" id="recAyuda"></div>
@@ -403,6 +425,12 @@ async function update(){
   $('#gratisFoto').innerHTML='🎁 <b>Gratis e ilimitado.</b> Haz todos los moldes que quieras con tus imágenes.';
   $('#nPaso').textContent=(sh.id==='texto'||sh.img)?'3':'2';
   $('#lblAlto').textContent=sh.cone?'Largo de cada pico (cm)':'Alto de la piñata (cm)';
+  const esPoster=sh.img&&FOTO.modo==='poster';
+  $('#posterCtl').style.display=esPoster&&FOTO.orig?'block':'none';
+  ['#zoomRow','#btnFill','#boxTam'].forEach(q=>$(q).style.display=esPoster?'none':'');
+  $('#prev').classList.toggle('arrastra',!!(esPoster&&FOTO.orig));
+  if(esPoster&&FOTO.orig){ renderPoster(); return; }
+  $('#stTiraL').textContent='de tira lateral';
   if(sh.img&&!FOTO.url){ ultimo=null;
     $('#prev').innerHTML='<div style="padding:60px 20px;text-align:center;color:#6b5b7b;background:#fff;border-radius:12px"><div style="font-size:48px">📷</div><b style="display:block;margin:8px 0 4px;color:#1f1235">Sube una imagen para ver tu molde</b>Usa el botón de arriba para elegirla de tu galería.</div>';
     $('#aviso').style.display='none';
@@ -447,13 +475,14 @@ async function update(){
 
 
 /* ===== Imagen del usuario → silueta ===== */
-const FOTO={img:null,url:'',w:0,h:0,perim:0};
+const FOTO={img:null,url:'',w:0,h:0,perim:0,modo:'poster'};
 $('#fotoIn').onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
-  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;REC.pts=null;REC.modo='puntos';$('#btnRec').style.display='block';procesar();abrirRec();}; im.src=URL.createObjectURL(f);
+  const im=new Image(); im.onload=()=>{FOTO.orig=im;FOTO.img=im;FOTO.lazo=null;REC.cuadro=null;REC.lazo=null;REC.pts=null;REC.modo='cuadro';$('#btnRec').style.display='block';PST.cx=im.width/2;PST.cy=im.height/2;PST.z=1;$('#pZoom').value=1;procesar();if(FOTO.modo==='silueta')abrirRec();}; im.src=URL.createObjectURL(f);
 };
 ['sens','marg'].forEach(id=>$('#'+id).oninput=e=>{$('#v'+(id==='sens'?'Sens':'Marg')).textContent=e.target.value;if(FOTO.img)procesar();});
 $('#guia').onchange=()=>{if(FOTO.img)procesar();};
+$('#linea').onchange=()=>{if(FOTO.img)procesar();};
 
 function procesar(){
   const im=FOTO.img, P=420, k=P/Math.max(im.width,im.height);
@@ -513,30 +542,32 @@ function procesar(){
     const gc=document.createElement('canvas');gc.width=OW;gc.height=OH;const gx=gc.getContext('2d');
     gx.drawImage(im,(pad*S)-x0,(pad*S)-y0,w*S,h*S);
     gx.globalCompositeOperation='destination-in'; gx.drawImage(hc,-x0,-y0);
-    ox.globalAlpha=.28; ox.drawImage(gc,0,0); ox.globalAlpha=1;
+    ox.drawImage(gc,0,0);
   }
   // contorno
-  ox.fillStyle='#111'; let edge=0;
+  ox.fillStyle='#111'; let edge=0; const linea=$('#linea').checked;
   for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){const i=py*HW+px;
-    if(HM[i]&&((px>0&&!HM[i-1])||(px<HW-1&&!HM[i+1])||(py>0&&!HM[i-HW])||(py<HH-1&&!HM[i+HW]))){edge++;ox.fillRect(px-x0-3,py-y0-3,7,7);}}
+    if(HM[i]&&((px>0&&!HM[i-1])||(px<HW-1&&!HM[i+1])||(py>0&&!HM[i-HW])||(py<HH-1&&!HM[i+HW]))){edge++;if(linea)ox.fillRect(px-x0-3,py-y0-3,7,7);}}
   FOTO.url=oc.toDataURL('image/png'); FOTO.w=OW; FOTO.h=OH; FOTO.perim=edge*1.1;
   update();
 }
 
 
 /* ===== Recorte a mano ===== */
-const REC={modo:'puntos',cuadro:null,lazo:null,pts:null,arr:-1,esc:1,ini:null,dib:false};
+const REC={modo:'cuadro',agarre:null,cuadro:null,lazo:null,pts:null,arr:-1,esc:1,ini:null,dib:false};
 function abrirRec(){
   if(!FOTO.orig) return;
   const im=FOTO.orig, cv=$('#recCv'), M=1000, e=Math.min(1,M/Math.max(im.width,im.height));
   REC.esc=e; cv.width=Math.round(im.width*e); cv.height=Math.round(im.height*e);
-  $('#rec').classList.add('on'); modoRec(REC.lazo?'libre':REC.cuadro?'cuadro':'puntos');
+  $('#rec').classList.add('on'); modoRec(REC.lazo?'libre':REC.pts&&!REC.cuadro?'puntos':'cuadro');
 }
+function cuadroIni(){const W=$('#recCv').width,H=$('#recCv').height;return {x:W*.06,y:H*.06,w:W*.88,h:H*.88};}
 function ptsIni(){const W=$('#recCv').width,H=$('#recCv').height,n=12,P=[];
   for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;P.push([W/2+W*.36*Math.cos(a),H/2+H*.40*Math.sin(a)]);}return P;}
 function modoRec(m){REC.modo=m;['Puntos','Cuadro','Libre'].forEach(k=>$('#m'+k).classList.toggle('on',m===k.toLowerCase()));
   if(m==='puntos'&&!REC.pts)REC.pts=ptsIni();
-  $('#recAyuda').textContent=m==='puntos'?'Mueve los puntos con el dedo hasta la orilla de la figura. Toca la línea para agregar otro punto.':m==='cuadro'?'Arrastra el dedo para marcar el cuadro que quieres':'Dibuja con el dedo alrededor de la figura';
+  if(m==='cuadro'&&!REC.cuadro)REC.cuadro=cuadroIni();
+  $('#recAyuda').textContent=m==='puntos'?'Mueve los puntos con el dedo hasta la orilla de la figura. Toca la línea para agregar otro punto.':m==='cuadro'?'Mueve el cuadro con el dedo y jala las esquinas para hacerlo más grande o más chico':'Dibuja con el dedo alrededor de la figura';
   pintarRec();}
 function pintarRec(){
   const cv=$('#recCv'),x=cv.getContext('2d'),W=cv.width,H=cv.height;
@@ -544,7 +575,11 @@ function pintarRec(){
   const lw=Math.max(3,W/180);
   if(REC.modo==='cuadro'&&REC.cuadro){const c=REC.cuadro;
     x.fillStyle='rgba(31,18,53,.55)';x.beginPath();x.rect(0,0,W,H);x.rect(c.x+c.w,c.y,-c.w,c.h);x.fill('evenodd');
-    x.strokeStyle='#db2777';x.lineWidth=lw;x.setLineDash([lw*3,lw*2]);x.strokeRect(c.x,c.y,c.w,c.h);x.setLineDash([]);}
+    x.strokeStyle='#fff';x.lineWidth=lw;x.setLineDash([lw*3,lw*2]);x.strokeRect(c.x,c.y,c.w,c.h);x.setLineDash([]);
+    x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=lw/2;x.beginPath();
+    for(const f of [1/3,2/3]){x.moveTo(c.x+c.w*f,c.y);x.lineTo(c.x+c.w*f,c.y+c.h);x.moveTo(c.x,c.y+c.h*f);x.lineTo(c.x+c.w,c.y+c.h*f);}x.stroke();
+    const hs=radioRec()*.8;x.fillStyle='#db2777';x.strokeStyle='#fff';x.lineWidth=lw;
+    for(const [hx,hy] of [[c.x,c.y],[c.x+c.w,c.y],[c.x,c.y+c.h],[c.x+c.w,c.y+c.h]]){x.fillRect(hx-hs/2,hy-hs/2,hs,hs);x.strokeRect(hx-hs/2,hy-hs/2,hs,hs);}}
   if(REC.modo==='libre'&&REC.lazo&&REC.lazo.length>1){const L=REC.lazo;
     x.beginPath();L.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));
     if(!REC.dib){x.closePath();x.save();x.fillStyle='rgba(31,18,53,.55)';x.beginPath();x.rect(0,0,W,H);
@@ -574,18 +609,30 @@ function ptRec(ev){const cv=$('#recCv'),r=cv.getBoundingClientRect();
         L.splice(si+1,0,p);REC.arr=si+1;}
       REC.dib=true;pintarRec();return;}
     REC.dib=true;REC.ini=p;
-    if(REC.modo==='cuadro')REC.cuadro={x:p[0],y:p[1],w:0,h:0};else REC.lazo=[p];pintarRec();});
+    if(REC.modo==='cuadro'){const c=REC.cuadro,R=radioRec()*1.4;REC.orig={...c};
+      const esq=[['nw',c.x,c.y],['ne',c.x+c.w,c.y],['sw',c.x,c.y+c.h],['se',c.x+c.w,c.y+c.h]];
+      let bk=null,bd=1e9;esq.forEach(([k,hx,hy])=>{const d=Math.hypot(hx-p[0],hy-p[1]);if(d<bd){bd=d;bk=k;}});
+      if(bd<=R)REC.agarre=bk;
+      else if(p[0]>c.x&&p[0]<c.x+c.w&&p[1]>c.y&&p[1]<c.y+c.h)REC.agarre='mover';
+      else{ // fuera del cuadro: jalar la esquina más cercana hasta ahí
+        REC.agarre=bk;}
+    } else REC.lazo=[p];pintarRec();});
   cv.addEventListener('pointermove',ev=>{if(!REC.dib)return;ev.preventDefault();const p=ptRec(ev);
     if(REC.modo==='puntos'){if(REC.arr>=0)REC.pts[REC.arr]=p;pintarRec();return;}
-    if(REC.modo==='cuadro'){const a=REC.ini;REC.cuadro={x:Math.min(a[0],p[0]),y:Math.min(a[1],p[1]),w:Math.abs(p[0]-a[0]),h:Math.abs(p[1]-a[1])};}
+    if(REC.modo==='cuadro'){const o=REC.orig,a=REC.ini,dx=p[0]-a[0],dy=p[1]-a[1],cv=$('#recCv'),W=cv.width,H=cv.height,mn=radioRec()*2;
+      if(REC.agarre==='mover'){REC.cuadro={x:Math.max(0,Math.min(W-o.w,o.x+dx)),y:Math.max(0,Math.min(H-o.h,o.y+dy)),w:o.w,h:o.h};}
+      else if(REC.agarre){let x0=o.x,y0=o.y,x1=o.x+o.w,y1=o.y+o.h;const g=REC.agarre;
+        if(g.includes('w'))x0=Math.max(0,Math.min(x1-mn,p[0]));if(g.includes('e'))x1=Math.min(W,Math.max(x0+mn,p[0]));
+        if(g.includes('n'))y0=Math.max(0,Math.min(y1-mn,p[1]));if(g.includes('s'))y1=Math.min(H,Math.max(y0+mn,p[1]));
+        REC.cuadro={x:x0,y:y0,w:x1-x0,h:y1-y0};}}
     else{const L=REC.lazo,q=L[L.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2)L.push(p);}
     pintarRec();});
   const fin=()=>{if(!REC.dib)return;REC.dib=false;REC.arr=-1;
-    if(REC.modo==='cuadro'&&REC.cuadro&&(REC.cuadro.w<15||REC.cuadro.h<15))REC.cuadro=null;
+    REC.agarre=null;
     if(REC.modo==='libre'&&REC.lazo&&REC.lazo.length<5)REC.lazo=null;pintarRec();};
   cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
 })();
-function borrarRec(){if(REC.modo==='puntos'){REC.pts=ptsIni();}else if(REC.modo==='cuadro')REC.cuadro=null;else REC.lazo=null;pintarRec();}
+function borrarRec(){if(REC.modo==='puntos'){REC.pts=ptsIni();}else if(REC.modo==='cuadro'){REC.cuadro=cuadroIni();}else REC.lazo=null;pintarRec();}
 function sinRec(){REC.cuadro=null;REC.lazo=null;REC.pts=null;FOTO.img=FOTO.orig;FOTO.lazo=null;$('#rec').classList.remove('on');procesar();}
 function listoRec(){
   const im=FOTO.orig,e=REC.esc;let bx;
@@ -604,10 +651,81 @@ function listoRec(){
   $('#rec').classList.remove('on');procesar();
 }
 
+
+/* ===== Imagen en hojas (póster) ===== */
+const PST={c:2,r:2,z:1,cx:0,cy:0};
+const PRESETS=[[1,1],[1,2],[2,2],[2,3],[3,3],[3,4],[4,4],[4,5],[5,6]];
+function modoFoto(m){FOTO.modo=m;
+  $('#mfPoster').classList.toggle('on',m==='poster');$('#mfSil').classList.toggle('on',m==='silueta');
+  $('#silOpc').style.display=m==='silueta'?'block':'none';
+  $('#mfHint').innerHTML=m==='poster'?'La foto completa llena todas las hojas, a todo color. Ideal para pegarla en la cara de la piñata.':'Recorta la figura y te da el molde con su forma.';
+  if(arguments[1])return;
+  if(m==='silueta'&&FOTO.orig&&!FOTO.url)procesar(); else update();}
+function pCaja(){const iw=FOTO.orig.width,ih=FOTO.orig.height,A=(PST.c*CW)/(PST.r*CH);
+  let bw,bh; if(iw/ih>A){bh=ih;bw=ih*A;}else{bw=iw;bh=iw/A;}
+  bw/=PST.z;bh/=PST.z;
+  PST.cx=Math.max(bw/2,Math.min(iw-bw/2,PST.cx));PST.cy=Math.max(bh/2,Math.min(ih-bh/2,PST.cy));
+  return {x:PST.cx-bw/2,y:PST.cy-bh/2,w:bw,h:bh};}
+function pFig(id){const b=pCaja(),GW=PST.c*CW,GH=PST.r*CH;
+  return `<svg${id?' id="'+id+'"':''} x="0" y="0" width="${GW}" height="${GH}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${FOTO.orig.src}" x="0" y="0" width="${FOTO.orig.width}" height="${FOTO.orig.height}"/></svg>`;}
+function renderPoster(){
+  ultimo={poster:1};
+  const GW=PST.c*CW,GH=PST.r*CH;let grid='';
+  for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)
+    grid+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#fff" stroke-width="${GW/250}" stroke-dasharray="${GW/80} ${GW/120}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#db2777" stroke-width="${CW/200}" opacity=".8" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
+  $('#prev').innerHTML=`<svg viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/>${pFig('pimg')}${grid}</svg>`;
+  $('#pHojas').textContent=`${PST.c} × ${PST.r}`;
+  $('#stHojas').textContent=PST.c*PST.r;$('#stAncho').textContent=Math.round(GW)+' cm';$('#stTira').textContent=Math.round(GH)+' cm';
+  $('#stTiraL').textContent='de alto';
+  $('#btnPrint').textContent='🖨️ Imprimir / Descargar PDF';$('#btnPrint').classList.remove('pro');$('#aviso').style.display='none';
+  $('#pasos').innerHTML=pPasos();
+}
+function pPasos(){return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
+    <li>Recorta el margen blanco y <b>une las hojas</b> siguiendo las letras (A1, A2, B1…) con cinta o pegamento.</li>
+    <li>Pega la imagen sobre cartón y recorta la orilla de la figura.</li>
+    <li>Usa esa pieza como la cara de tu piñata y forra lo demás con papel de china. 🎉</li>`;}
+function pVista(){const e=document.getElementById('pimg');if(!e)return;const b=pCaja();e.setAttribute('viewBox',`${b.x} ${b.y} ${b.w} ${b.h}`);}
+function hojasP(d){let i=PRESETS.findIndex(p=>p[0]===PST.c&&p[1]===PST.r);i=Math.max(0,Math.min(PRESETS.length-1,(i<0?2:i)+d));
+  [PST.c,PST.r]=PRESETS[i];renderPoster();}
+function zoomP(d){PST.z=Math.max(1,Math.min(5,PST.z+d));$('#pZoom').value=PST.z;pVista();}
+$('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
+(function(){const el=$('#prev'),P=new Map();let ini=null;
+  const activo=()=>el.classList.contains('arrastra');
+  el.addEventListener('pointerdown',ev=>{if(!activo())return;ev.preventDefault();try{el.setPointerCapture(ev.pointerId);}catch(e){}
+    P.set(ev.pointerId,[ev.clientX,ev.clientY]);ini=null;});
+  el.addEventListener('pointermove',ev=>{if(!activo()||!P.has(ev.pointerId))return;ev.preventDefault();
+    P.set(ev.pointerId,[ev.clientX,ev.clientY]);const pts=[...P.values()],e=document.getElementById('pimg');if(!e)return;
+    const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+    const dist=pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
+    if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,d:dist,z:PST.z,pcx:PST.cx,pcy:PST.cy};return;}
+    if(pts.length>1&&ini.d>10){PST.z=Math.max(1,Math.min(5,ini.z*dist/ini.d));$('#pZoom').value=PST.z;}
+    const b=pCaja(),k=b.w/e.getBoundingClientRect().width;
+    PST.cx=ini.pcx-(cx-ini.x)*k;PST.cy=ini.pcy-(cy-ini.y)*k;pVista();});
+  const fin=ev=>{P.delete(ev.pointerId);ini=null;};
+  el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin);
+})();
+function imprimirPoster(){
+  const GW=PST.c*CW,GH=PST.r*CH,fig=pFig();
+  let mapa='';for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)mapa+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#999" stroke-width="${GW/250}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/3.5}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#555" stroke-width="${CW/150}" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
+  let html=`<div class="page"><div class="ins"><h1>Imagen para piñata</h1>
+    <p>Ancho: <b>${Math.round(GW)} cm</b> · Alto: <b>${Math.round(GH)} cm</b> · Hojas: <b>${PST.c*PST.r}</b></p>
+    <h2>Cómo unir las hojas</h2><div class="map"><svg viewBox="0 0 ${GW} ${GH}" width="100%">${fig}${mapa}</svg></div>
+    <h2>Pasos</h2><ol>${pPasos()}</ol>
+    <p style="margin-top:.5cm;color:#777;font-size:9pt">Imprime al 100% / tamaño real. Cada hoja mide 18.4 × 22.6 cm dentro de la línea punteada.</p></div></div>`;
+  for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)
+    html+=`<div class="page"><div class="pin"><svg width="${CW}cm" height="${CH}cm" viewBox="${k*CW} ${r*CH} ${CW} ${CH}">${fig}</svg></div>
+      <div class="big">${letra(r)}${k+1}</div>
+      <div class="lbl"><span>Hoja ${letra(r)}${k+1} · Fila ${letra(r)}, columna ${k+1}</span><span>Imagen ${PST.c}×${PST.r} hojas</span></div></div>`;
+  $('#print').innerHTML=html;
+  setTimeout(()=>{window.print();},300);
+}
+modoFoto('poster',1);
+
 /* Imprimir */
 function imprimir(){
-  const shx=SH.find(s=>s.id===st.id); if(shx&&shx.img&&!FOTO.url){ $('#fotoIn').click(); return; }
+  const shx=SH.find(s=>s.id===st.id); if(shx&&shx.img&&!FOTO.url&&!FOTO.orig){ $('#fotoIn').click(); return; }
   if(isPro()&&!st.pro){ $('#modal').classList.add('on'); return; }
+  if(shx&&shx.img&&FOTO.modo==='poster'){ if(!FOTO.orig){$('#fotoIn').click();return;} imprimirPoster(); return; }
   if(!ultimo) return;
   if(ultimo.c.sh.img){ if(!FOTO.url) return alert('Primero sube tu imagen 📷');
   }
