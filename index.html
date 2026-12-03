@@ -183,7 +183,7 @@
         <div class="modoFoto" style="margin:10px 0 0"><button type="button" id="uHojas" class="on" onclick="unidadP('hojas')">📄 Por hojas</button><button type="button" id="uCm" onclick="unidadP('cm')">📏 Por cm</button></div>
         <div class="fila" id="filaHojas"><button onclick="hojasP(-1)">－</button><div class="mid">📄 Hojas<br><b id="pHojas">2 × 2</b></div><button onclick="hojasP(1)">＋</button></div>
         <div class="fila" id="filaCm" style="display:none"><button onclick="altoP(PST.alto-5)">－</button><div class="mid">📏 Alto de la imagen<br><input id="pAlto" type="number" inputmode="numeric" value="60" onchange="altoP(this.value)" style="width:90px;text-align:center;font-size:18px;font-weight:800;padding:6px"> cm</div><button onclick="altoP(PST.alto+5)">＋</button></div>
-        <div class="fila"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Alejar / acercar foto<input type="range" id="pZoom" min="0.3" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
+        <div class="fila" id="filaZoom"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Alejar / acercar foto<input type="range" id="pZoom" min="0.3" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
       </div>
       <div id="silHint" style="display:none;text-align:center;margin:12px 0 0">
         <p class="hint" style="margin:0">👆 Arrastra la figura para moverla dentro de las hojas.</p>
@@ -678,14 +678,14 @@ function listoRec(){
 
 /* ===== Imagen en hojas (póster) ===== */
 const PST={hc:2,hr:2,z:1,cx:0,cy:0,unidad:'hojas',alto:60};
-function pDim(){if(PST.unidad==='cm'&&FOTO.orig){const S=pSrc(),TH=PST.alto,TW=TH*S.w/S.h;
+function pDim(){if(PST.unidad==='cm'&&FOTO.orig){const S=pTrim(),TH=PST.alto,TW=TH*S.w/S.h;
     return {TW,TH,c:Math.max(1,Math.ceil(TW/CW-1e-6)),r:Math.max(1,Math.ceil(TH/CH-1e-6))};}
   return {TW:PST.hc*CW,TH:PST.hr*CH,c:PST.hc,r:PST.hr};}
 Object.defineProperty(PST,'c',{get(){return pDim().c;},set(v){PST.hc=v;}});
 Object.defineProperty(PST,'r',{get(){return pDim().r;},set(v){PST.hr=v;}});
-function unidadP(u){PST.unidad=u;$('#uHojas').classList.toggle('on',u==='hojas');$('#uCm').classList.toggle('on',u==='cm');
+function unidadP(u){PST.unidad=u;PST.px=null;PST.py=null;$('#filaZoom').style.display=u==='cm'?'none':'flex';$('#uHojas').classList.toggle('on',u==='hojas');$('#uCm').classList.toggle('on',u==='cm');
   $('#filaHojas').style.display=u==='hojas'?'flex':'none';$('#filaCm').style.display=u==='cm'?'flex':'none';pAjustar();renderPoster();}
-function altoP(v){PST.alto=Math.max(20,Math.min(200,Math.round(+v||0)));$('#pAlto').value=PST.alto;renderPoster();}
+function altoP(v){PST.px=null;PST.py=null;PST.alto=Math.max(20,Math.min(200,Math.round(+v||0)));$('#pAlto').value=PST.alto;renderPoster();}
 const PRESETS=[[1,1],[1,2],[2,2],[2,3],[3,3],[3,4],[4,4],[4,5],[5,6]];
 function modoFoto(m){FOTO.modo=m;
   $('#mfPoster').classList.toggle('on',m==='poster');$('#mfSil').classList.toggle('on',m==='silueta');
@@ -694,6 +694,17 @@ function modoFoto(m){FOTO.modo=m;
   if(arguments[1])return;
   if(m==='silueta'&&FOTO.orig&&!FOTO.url){procesar();return;}
   if(FOTO.orig)pAjustar(); update();}
+function pTrim(){ // recorta el fondo liso alrededor de la figura
+  if(FOTO.trim&&FOTO.trim.src===FOTO.orig.src)return FOTO.trim;
+  const im=FOTO.orig,K=Math.min(1,500/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*K)),h=Math.max(1,Math.round(im.height*K));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.drawImage(im,0,0,w,h);const D=x.getImageData(0,0,w,h).data;
+  let r=0,g=0,b=0,n=0;const add=q=>{r+=D[q];g+=D[q+1];b+=D[q+2];n++;};
+  for(let i=0;i<w;i++){add(i*4);add(((h-1)*w+i)*4);}for(let j=0;j<h;j++){add(j*w*4);add((j*w+w-1)*4);}r/=n;g/=n;b/=n;
+  let x0=w,y0=h,x1=-1,y1=-1;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const q=(j*w+i)*4;if(D[q+3]<40)continue;
+    if(Math.hypot(D[q]-r,D[q+1]-g,D[q+2]-b)>40){if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;}}
+  let T=x1<0?{x:0,y:0,w:im.width,h:im.height}:{x:x0/K,y:y0/K,w:(x1-x0+1)/K,h:(y1-y0+1)/K};
+  T.src=im.src;FOTO.trim=T;return T;}
 function pSrc(){return FOTO.modo==='silueta'&&FOTO.url?{src:FOTO.url,w:FOTO.w,h:FOTO.h}:{src:FOTO.orig.src,w:FOTO.orig.width,h:FOTO.orig.height};}
 function pAjustar(){const S=pSrc(),D0=pDim(),A=D0.TW/D0.TH;PST.cx=S.w/2;PST.cy=S.h/2;
   PST.z=FOTO.modo==='silueta'?(S.w/S.h>A?S.h*A/S.w:S.w/(A*S.h))*0.97:1;$('#pZoom').value=PST.z;}
@@ -703,31 +714,39 @@ function pCaja(){const S=pSrc(),iw=S.w,ih=S.h,D0=pDim(),A=D0.TW/D0.TH;
   const cl=(v,a,b)=>Math.max(Math.min(a,b),Math.min(Math.max(a,b),v));
   PST.cx=cl(PST.cx,bw/2,iw-bw/2);PST.cy=cl(PST.cy,bh/2,ih-bh/2);
   return {x:PST.cx-bw/2,y:PST.cy-bh/2,w:bw,h:bh};}
-function pFig(id){const b=pCaja(),D0=pDim(),GW=D0.TW,GH=D0.TH;
+function pUsa(r,k){if(PST.unidad!=='cm')return true;const D=pDim();pFigCm();
+  return k*CW<PST.px+D.TW-0.3&&(k+1)*CW>PST.px+0.3&&r*CH<PST.py+D.TH-0.3&&(r+1)*CH>PST.py+0.3;}
+function pCuenta(){let n=0;for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)if(pUsa(r,k))n++;return n;}
+function pFigCm(id){const D=pDim(),T=pTrim(),GW=D.c*CW,GH=D.r*CH;
+  if(PST.px==null){PST.px=(GW-D.TW)/2;PST.py=(GH-D.TH)/2;}
+  PST.px=Math.max(Math.min(0,GW-D.TW),Math.min(Math.max(0,GW-D.TW),PST.px));PST.py=Math.max(Math.min(0,GH-D.TH),Math.min(Math.max(0,GH-D.TH),PST.py));
+  return `<svg${id?' id="'+id+'"':''} x="${PST.px}" y="${PST.py}" width="${D.TW}" height="${D.TH}" viewBox="${T.x} ${T.y} ${T.w} ${T.h}" preserveAspectRatio="none"><image href="${FOTO.orig.src}" x="0" y="0" width="${FOTO.orig.width}" height="${FOTO.orig.height}"/></svg>`;}
+function pFig(id){if(PST.unidad==='cm'&&FOTO.orig&&FOTO.modo==='poster')return pFigCm(id);const b=pCaja(),D0=pDim(),GW=D0.TW,GH=D0.TH;
   return `<svg${id?' id="'+id+'"':''} x="0" y="0" width="${GW}" height="${GH}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${pSrc().src}" x="0" y="0" width="${pSrc().w}" height="${pSrc().h}"/></svg>`;}
 function renderPoster(){
+  const hp=$('#posterCtl .hint');if(hp)hp.textContent=PST.unidad==='cm'?'👆 Arrastra la imagen con el dedo para acomodarla dentro de las hojas.':'👆 Arrastra la foto con el dedo para moverla. Con dos dedos la alejas o la acercas.';
   ultimo={poster:1};
   const GW=PST.c*CW,GH=PST.r*CH;let grid='';
   for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)
     grid+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#db2777" stroke-opacity=".7" stroke-width="${GW/250}" stroke-dasharray="${GW/80} ${GW/120}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/4}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#db2777" stroke-width="${CW/200}" opacity=".8" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
   $('#prev').innerHTML=`<svg viewBox="${-GW*.02} ${-GH*.02} ${GW*1.04} ${GH*1.04}"><rect width="${GW}" height="${GH}" fill="#fff"/>${pFig('pimg')}${grid}</svg>`;
   $('#pHojas').textContent=`${PST.c} × ${PST.r}`;
-  const D=pDim();$('#stHojas').textContent=D.c*D.r;$('#stAncho').textContent=Math.round(D.TW)+' cm';
+  const D=pDim();$('#stHojas').textContent=pCuenta();$('#stAncho').textContent=Math.round(D.TW)+' cm';
   if(FOTO.modo==='silueta'){const b=pCaja(),H=GH*Math.min(1,FOTO.h/b.h);$('#stTira').textContent=Math.max(10,Math.min(25,Math.round(H*.25)))+' cm';$('#stTiraL').textContent='de tira lateral';}
   else{$('#stTira').textContent=Math.round(D.TH)+' cm';$('#stTiraL').textContent='de alto';}
   $('#btnPrint').textContent='🖨️ Imprimir / Descargar PDF';$('#btnPrint').classList.remove('pro');$('#aviso').style.display='none';
   $('#pasos').innerHTML=pPasos();
 }
-function pPasos(){
+function pPasos(){const NH=pCuenta();
   if(FOTO.modo==='silueta'){const b=pCaja(),k=(PST.c*CW)/b.w,H=FOTO.h*k,prof=Math.max(10,Math.min(25,Math.round(H*.25))),largo=Math.ceil((FOTO.perim*k+10)/5)*5;
-    return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
+    return `<li>Imprime las <b>${NH} hojas</b> al 100% (sin ajustar a la página).</li>
     <li>Recorta el margen y <b>une las hojas</b> siguiendo las letras (A1, A2, B1…) con cinta.</li>
     <li>Calca la figura en cartón y recorta <b>2 piezas iguales</b>: frente y vuelta.</li>
     <li>Recorta una <b>tira de cartón de ${prof} cm de ancho</b> y unos <b>${largo} cm de largo</b> en total (puedes unir varias). Es la pared de la piñata.</li>
     <li>Pega la tira alrededor de una pieza con cinta, mete los dulces y cierra con la otra pieza.</li>
     <li>Forra con papel crepé o de china y ¡a romperla! 🎉</li>`;}
-  return `<li>Imprime las <b>${PST.c*PST.r} hojas</b> al 100% (sin ajustar a la página).</li>
-    ${PST.unidad==='cm'?'<li>Tu imagen mide <b>'+Math.round(pDim().TW)+' × '+Math.round(pDim().TH)+' cm</b>. Si en las últimas hojas sobra un pedazo blanco, recórtalo.</li>':''}
+  return `<li>Imprime las <b>${NH} hojas</b> al 100% (sin ajustar a la página).</li>
+    ${PST.unidad==='cm'?'<li>Tu figura mide <b>'+Math.round(pDim().TW)+' × '+Math.round(pDim().TH)+' cm</b>. Si en las últimas hojas sobra un pedazo blanco, recórtalo.</li>':''}
     <li>Recorta el margen blanco y <b>une las hojas</b> siguiendo las letras (A1, A2, B1…) con cinta o pegamento.</li>
     <li>Pega la imagen sobre cartón y recorta la orilla de la figura.</li>
     <li>Usa esa pieza como la cara de tu piñata y forra lo demás con papel de china. 🎉</li>`;}
@@ -753,7 +772,12 @@ $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
     const k=sv.viewBox.baseVal.width/sv.getBoundingClientRect().width;
     SIL.dx=Math.max(-c.ox0,Math.min(c.ox0,ini.dx+(cx-ini.x)*k));SIL.dy=Math.max(-c.oy0,Math.min(c.oy0,ini.dy+(cy-ini.y)*k));
     g.setAttribute('transform',`translate(${c.ox0+SIL.dx-(c.b.x-c.m)*c.s} ${c.oy0+SIL.dy-(c.b.y-c.m)*c.s}) scale(${c.s})`);}
-  function mover(pts){if(FOTO.modo==='silueta'){moverSil(pts);return;}const e=document.getElementById('pimg');if(!e)return;
+  function mover(pts){if(FOTO.modo==='silueta'){moverSil(pts);return;}
+    if(PST.unidad==='cm'){const e=document.getElementById('pimg'),sv=$('#prev svg');if(!e||!sv)return;
+      const cx=pts[0][0],cy=pts[0][1];
+      if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,px:PST.px,py:PST.py};return;}
+      if(pts.length>1)return;const k=sv.viewBox.baseVal.width/sv.getBoundingClientRect().width;
+      PST.px=ini.px+(cx-ini.x)*k;PST.py=ini.py+(cy-ini.y)*k;pFigCm();e.setAttribute('x',PST.px);e.setAttribute('y',PST.py);return;}const e=document.getElementById('pimg');if(!e)return;
     const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
     const dist=pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
     if(!ini||ini.n!==pts.length){ini={n:pts.length,x:cx,y:cy,d:dist,z:PST.z,pcx:PST.cx,pcy:PST.cy};return;}
@@ -763,25 +787,25 @@ $('#pZoom').oninput=e=>{PST.z=+e.target.value;pVista();};
   const tp=ev=>[...ev.touches].map(t=>[t.clientX,t.clientY]);
   el.addEventListener('touchstart',ev=>{if(!activo())return;ev.preventDefault();ini=null;},{passive:false});
   el.addEventListener('touchmove',ev=>{if(!activo())return;ev.preventDefault();mover(tp(ev));},{passive:false});
-  el.addEventListener('touchend',ev=>{ini=null;if(FOTO.modo==='silueta'&&activo()&&!ev.touches.length){if(pend!==null&&pend!==st.alto){setAlto(pend);}else update();pend=null;}},{passive:false});
+  el.addEventListener('touchend',ev=>{ini=null;if(FOTO.modo==='poster'&&PST.unidad==='cm'&&activo()&&!ev.touches.length){renderPoster();return;}if(FOTO.modo==='silueta'&&activo()&&!ev.touches.length){if(pend!==null&&pend!==st.alto){setAlto(pend);}else update();pend=null;}},{passive:false});
   // iPhone: evita que la página haga zoom en vez de la foto
   ['gesturestart','gesturechange','gestureend'].forEach(n=>el.addEventListener(n,ev=>{if(activo())ev.preventDefault();},{passive:false}));
   // computadora: arrastrar con el mouse y la rueda para zoom
   let md=false;
   el.addEventListener('mousedown',ev=>{if(!activo())return;md=true;ini=null;ev.preventDefault();});
   window.addEventListener('mousemove',ev=>{if(md)mover([[ev.clientX,ev.clientY]]);});
-  window.addEventListener('mouseup',()=>{if(md&&FOTO.modo==='silueta')update();md=false;ini=null;});
+  window.addEventListener('mouseup',()=>{if(md&&FOTO.modo==='poster'&&PST.unidad==='cm')renderPoster();if(md&&FOTO.modo==='silueta')update();md=false;ini=null;});
   el.addEventListener('wheel',ev=>{if(!activo())return;ev.preventDefault();if(FOTO.modo==='silueta')paso(ev.deltaY<0?2:-2);else zoomP(ev.deltaY<0?0.1:-0.1);},{passive:false});
 })();
 function imprimirPoster(){
   const GW=PST.c*CW,GH=PST.r*CH,fig=pFig();
   let mapa='';for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)mapa+=`<rect x="${k*CW}" y="${r*CH}" width="${CW}" height="${CH}" fill="none" stroke="#999" stroke-width="${GW/250}"/><text x="${k*CW+CW/2}" y="${r*CH+CH/2}" font-size="${Math.min(CW,CH)/3.5}" text-anchor="middle" dominant-baseline="middle" fill="#fff" stroke="#555" stroke-width="${CW/150}" font-family="Arial" font-weight="bold">${letra(r)}${k+1}</text>`;
   let html=`<div class="page"><div class="ins"><h1>${FOTO.modo==='silueta'?'Molde de piñata':'Imagen para piñata'}</h1>
-    <p>Ancho: <b>${Math.round(pDim().TW)} cm</b> · Alto: <b>${Math.round(pDim().TH)} cm</b> · Hojas: <b>${PST.c*PST.r}</b></p>
+    <p>Ancho: <b>${Math.round(pDim().TW)} cm</b> · Alto: <b>${Math.round(pDim().TH)} cm</b> · Hojas: <b>${pCuenta()}</b></p>
     <h2>Cómo unir las hojas</h2><div class="map"><svg viewBox="0 0 ${GW} ${GH}" width="100%">${fig}${mapa}</svg></div>
     <h2>Pasos</h2><ol>${pPasos()}</ol>
     <p style="margin-top:.5cm;color:#777;font-size:9pt">Imprime al 100% / tamaño real. Cada hoja mide 18.4 × 22.6 cm dentro de la línea punteada.</p></div></div>`;
-  for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)
+  for(let r=0;r<PST.r;r++)for(let k=0;k<PST.c;k++)if(pUsa(r,k))
     html+=`<div class="page"><div class="pin"><svg width="${CW}cm" height="${CH}cm" viewBox="${k*CW} ${r*CH} ${CW} ${CH}">${fig}</svg></div>
       <div class="big">${letra(r)}${k+1}</div>
       <div class="lbl"><span>Hoja ${letra(r)}${k+1} · Fila ${letra(r)}, columna ${k+1}</span><span>Imagen ${PST.c}×${PST.r} hojas</span></div></div>`;
