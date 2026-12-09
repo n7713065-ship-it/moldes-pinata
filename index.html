@@ -182,7 +182,8 @@
         <p class="hint" style="text-align:center;margin:0">👆 Arrastra la foto con el dedo para moverla. Con dos dedos la alejas o la acercas.</p>
         <div class="modoFoto" style="margin:10px 0 0"><button type="button" id="uHojas" class="on" onclick="unidadP('hojas')">📄 Por hojas</button><button type="button" id="uCm" onclick="unidadP('cm')">📏 Por cm</button></div>
         <div class="fila" id="filaHojas"><button onclick="hojasP(-1)">－</button><div class="mid">📄 Hojas<br><b id="pHojas">2 × 2</b></div><button onclick="hojasP(1)">＋</button></div>
-        <div class="fila" id="filaCm" style="display:none"><button onclick="altoP(PST.alto-5)">－</button><div class="mid"><div class="seg" style="display:flex;gap:4px;margin-bottom:6px"><button type="button" id="lAlto" onclick="ladoP('alto')" style="flex:1;padding:6px;border-radius:8px;border:2px solid #db2777;background:#db2777;color:#fff;font-weight:800">↕ Alto</button><button type="button" id="lAncho" onclick="ladoP('ancho')" style="flex:1;padding:6px;border-radius:8px;border:2px solid #db2777;background:#fff;color:#db2777;font-weight:800">↔ Ancho</button></div><input id="pAlto" type="number" inputmode="numeric" value="60" onchange="altoP(this.value)" style="width:90px;text-align:center;font-size:18px;font-weight:800;padding:6px"> cm</div><button onclick="altoP(PST.alto+5)">＋</button></div>
+        <div class="fila" id="filaCm" style="display:none"><button onclick="altoP(PST.alto-5)">－</button><div class="mid"><div class="seg" style="display:flex;gap:4px;margin-bottom:6px"><button type="button" id="lAlto" onclick="ladoP('alto')" style="flex:1;padding:6px;border-radius:8px;border:2px solid #db2777;background:#db2777;color:#fff;font-weight:800">↕ Alto</button><button type="button" id="lAncho" onclick="ladoP('ancho')" style="flex:1;padding:6px;border-radius:8px;border:2px solid #db2777;background:#fff;color:#db2777;font-weight:800">↔ Ancho</button><button type="button" id="lAmbos" onclick="ladoP('ambos')" style="flex:1;padding:6px;border-radius:8px;border:2px solid #db2777;background:#fff;color:#db2777;font-weight:800">⤢ Los dos</button></div>
+<div id="ambosBox" style="display:none"><div style="display:flex;gap:6px;justify-content:center;align-items:center"><span>Alto</span><input id="pA2" type="number" inputmode="numeric" value="35" onchange="dosP()" style="width:70px;text-align:center;font-size:17px;font-weight:800;padding:6px"><span>Ancho</span><input id="pW2" type="number" inputmode="numeric" value="75" onchange="dosP()" style="width:70px;text-align:center;font-size:17px;font-weight:800;padding:6px"><span>cm</span></div><div style="font-size:12px;color:#9d174d;margin-top:4px">⚠️ La imagen se estira para dar esa medida exacta.</div></div><div id="unoBox"><input id="pAlto" type="number" inputmode="numeric" value="60" onchange="altoP(this.value)" style="width:90px;text-align:center;font-size:18px;font-weight:800;padding:6px"> cm</div></div><button onclick="altoP(PST.alto+5)">＋</button></div>
         <div class="fila" id="filaZoom"><button onclick="zoomP(-0.25)">－</button><div class="mid">🔍 Alejar / acercar foto<input type="range" id="pZoom" min="0.3" max="5" step="0.05" value="1" style="padding:0"></div><button onclick="zoomP(0.25)">＋</button></div>
       </div>
       <div id="silHint" style="display:none;text-align:center;margin:12px 0 0">
@@ -677,16 +678,18 @@ function listoRec(){
 
 
 /* ===== Imagen en hojas (póster) ===== */
-const PST={hc:2,hr:2,z:1,cx:0,cy:0,unidad:'hojas',alto:60,lado:'alto'};
-function pDim(){if(PST.unidad==='cm'&&FOTO.orig){const S=pTrim();let TH,TW;if(PST.lado==='ancho'){TW=PST.alto;TH=TW*S.h/S.w;}else{TH=PST.alto;TW=TH*S.w/S.h;}
+const PST={hc:2,hr:2,z:1,cx:0,cy:0,unidad:'hojas',alto:60,lado:'alto',a2:35,w2:75};
+function pDim(){if(PST.unidad==='cm'&&FOTO.orig){const S=pTrim();let TH,TW;if(PST.lado==='ambos'){TW=PST.w2;TH=PST.a2;}else if(PST.lado==='ancho'){TW=PST.alto;TH=TW*S.h/S.w;}else{TH=PST.alto;TW=TH*S.w/S.h;}
     return {TW,TH,c:Math.max(1,Math.ceil(TW/CW-1e-6)),r:Math.max(1,Math.ceil(TH/CH-1e-6))};}
   return {TW:PST.hc*CW,TH:PST.hr*CH,c:PST.hc,r:PST.hr};}
 Object.defineProperty(PST,'c',{get(){return pDim().c;},set(v){PST.hc=v;}});
 Object.defineProperty(PST,'r',{get(){return pDim().r;},set(v){PST.hr=v;}});
 function unidadP(u){PST.unidad=u;PST.px=null;PST.py=null;$('#filaZoom').style.display=u==='cm'?'none':'flex';$('#uHojas').classList.toggle('on',u==='hojas');$('#uCm').classList.toggle('on',u==='cm');
   $('#filaHojas').style.display=u==='hojas'?'flex':'none';$('#filaCm').style.display=u==='cm'?'flex':'none';pAjustar();renderPoster();}
-function ladoP(l){PST.lado=l;['alto','ancho'].forEach(k=>{const b=$(k==='alto'?'#lAlto':'#lAncho'),on=k===l;b.style.background=on?'#db2777':'#fff';b.style.color=on?'#fff':'#db2777';});
-  const D=pDim();altoP(Math.round(l==='ancho'?D.TW:D.TH));}
+function ladoP(l){PST.lado=l;$('#ambosBox').style.display=l==='ambos'?'block':'none';$('#unoBox').style.display=l==='ambos'?'none':'block';
+  ['alto','ancho','ambos'].forEach(k=>{const b=$({alto:'#lAlto',ancho:'#lAncho',ambos:'#lAmbos'}[k]),on=k===l;b.style.background=on?'#db2777':'#fff';b.style.color=on?'#fff':'#db2777';});
+  if(l==='ambos'){dosP();return;}const D=pDim();altoP(Math.round(l==='ancho'?D.TW:D.TH));}
+function dosP(){PST.px=null;PST.py=null;PST.a2=Math.max(10,Math.min(300,Math.round(+$('#pA2').value||35)));PST.w2=Math.max(10,Math.min(300,Math.round(+$('#pW2').value||75)));$('#pA2').value=PST.a2;$('#pW2').value=PST.w2;renderPoster();}
 function altoP(v){PST.px=null;PST.py=null;PST.alto=Math.max(10,Math.min(300,Math.round(+v||0)));$('#pAlto').value=PST.alto;renderPoster();}
 const PRESETS=[[1,1],[1,2],[2,2],[2,3],[3,3],[3,4],[4,4],[4,5],[5,6]];
 function modoFoto(m){FOTO.modo=m;
